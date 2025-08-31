@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harmonic Canvas Visualizer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Barlow:wght@400;500;700&display=swap');
+
+        body {
+            font-family: 'Barlow', sans-serif;
+            background-color: #f0f0f5;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2rem;
+            max-width: 800px;
+            width: 100%;
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-family: 'Oswald', sans-serif;
+            font-size: 1.33rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #2c3e50;
+            margin: 0 0 0.5rem;
+        }
+
+        p {
+            font-family: 'Barlow', sans-serif;
+            font-size: 1.16rem;
+            line-height: 1.6;
+            color: #555;
+            max-width: 600px;
+            margin: 0 0 1rem;
+        }
+
+        .visualizer-area-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-color: #ecf0f1;
+            border-radius: 10px;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        #visualizerCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: transparent;
+            z-index: 1;
+        }
+
+        .note-buttons-source {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .note-button {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            border-radius: 50%;
+            cursor: grab;
+            transition: transform 0.2s ease;
+            user-select: none;
+            position: relative;
+            z-index: 10;
+        }
+
+        .note-button.dragging {
+            cursor: grabbing;
+            opacity: 0.8;
+            transform: scale(1.1);
+            position: fixed;
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        .note-button.dropped {
+            position: absolute;
+            z-index: 50;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        /* Specific note colors for C Major scale */
+        .C { background-color: #3498db; }
+        .D { background-color: #2ecc71; }
+        .E { background-color: #9b59b6; }
+        .F { background-color: #e67e22; }
+        .G { background-color: #e74c3c; }
+        .A { background-color: #f1c40f; }
+        .B { background-color: #34495e; }
+
+        .buttons-bottom {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            width: 100%;
+            margin-top: 1rem;
+        }
+
+        button, select {
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+            color: #fff;
+            background-color: #e91d63;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+            box-shadow: 0 4px 10px rgba(233, 29, 99, 0.3);
+            font-family: 'Barlow', sans-serif;
+            text-transform: uppercase;
+        }
+
+        button:hover, select:hover {
+            background-color: #c81955;
+        }
+
+        button:active, select:active {
+            transform: scale(0.98);
+        }
+
+        button.reset {
+            background-color: #c81955;
+        }
+
+        button.reset:hover {
+            background-color: #a81747;
+        }
+
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            cursor: pointer;
+        }
+        select option {
+            background-color: #fff;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>HARMONIC CANVAS VISUALIZER</h1>
+        <p>First, click **Start**. Then, click and drag the notes below into the visualizer area to hear a chord and watch as the canvas becomes a beautiful mix of your chosen colors.</p>
+        
+        <div class="visualizer-area-wrapper" id="visualizerAreaWrapper">
+            <canvas id="visualizerCanvas"></canvas>
+        </div>
+        
+        <div class="controls">
+            <div class="buttons-bottom">
+                <button id="startButton">Start</button>
+                <select id="waveformSelector">
+                    <option value="sine">Sine</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="square">Square</option>
+                    <option value="sawtooth">Sawtooth</option>
+                </select>
+                <button id="resetButton" class="reset">Reset</button>
+            </div>
+            <div class="note-buttons-source" id="noteButtonsSource">
+                <div class="note-button C" data-note="C4" data-rgb="52,152,219">C</div>
+                <div class="note-button D" data-note="D4" data-rgb="46,204,113">D</div>
+                <div class="note-button E" data-note="E4" data-rgb="155,89,182">E</div>
+                <div class="note-button F" data-note="F4" data-rgb="230,126,34">F</div>
+                <div class="note-button G" data-note="G4" data-rgb="231,76,60">G</div>
+                <div class="note-button A" data-note="A4" data-rgb="241,196,15">A</div>
+                <div class="note-button B" data-note="B4" data-rgb="52,73,94">B</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58/build/Tone.js"></script>
+
+    <script>
+        window.onload = function () {
+            const visualizerAreaWrapper = document.getElementById('visualizerAreaWrapper');
+            const visualizerCanvas = document.getElementById('visualizerCanvas');
+            const ctx = visualizerCanvas.getContext('2d');
+            const noteButtonsSource = document.getElementById('noteButtonsSource');
+            const startButton = document.getElementById('startButton');
+            const resetButton = document.getElementById('resetButton');
+            const waveformSelector = document.getElementById('waveformSelector');
+
+            let synth, audioActive = false;
+            let draggingButton = null;
+            let originalButton = null;
+            let currentVisualizerColor = { r: 50, g: 50, b: 50 }; // Default color
+
+            let canvasWidth, canvasHeight;
+            const resizeCanvas = () => {
+                canvasWidth = visualizerAreaWrapper.offsetWidth;
+                canvasHeight = visualizerAreaWrapper.offsetHeight;
+                visualizerCanvas.width = canvasWidth;
+                visualizerCanvas.height = canvasHeight;
+            };
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // Particle system for the background visualizer
+            const particles = [];
+            const numParticles = 80;
+            const connectionDistance = 120;
+            const particleSpeed = 0.5;
+
+            class Particle {
+                constructor(x, y, z) {
+                    this.x = x;
+                    this.y = y;
+                    this.z = z;
+                    this.vx = (Math.random() - 0.5) * particleSpeed;
+                    this.vy = (Math.random() - 0.5) * particleSpeed;
+                    this.radius = 2 + (1 - this.z) * 2;
+                    this.opacity = 0.2 + (1 - this.z) * 0.6;
+                    this.pulse = 0;
+                }
+
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    if (this.x < 0) this.x = canvasWidth;
+                    if (this.x > canvasWidth) this.x = 0;
+                    if (this.y < 0) this.y = canvasHeight;
+                    if (this.y > canvasHeight) this.y = 0;
+
+                    if (this.pulse > 0) this.pulse -= 0.05;
+                    else this.pulse = 0;
+                }
+
+                draw(color) {
+                    const currentRadius = this.radius * (1 + this.pulse * 0.5);
+                    const currentOpacity = this.opacity + this.pulse * 0.5;
+
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, currentRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${currentOpacity})`;
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < numParticles; i++) {
+                particles.push(new Particle(
+                    Math.random() * canvasWidth,
+                    Math.random() * canvasHeight,
+                    Math.random()
+                ));
+            }
+
+            const setupAudio = () => {
+                const initialWaveform = waveformSelector.value;
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: initialWaveform },
+                    envelope: { attack: 0.05, decay: 0.8, sustain: 0.6, release: 0.4 }
+                }).toDestination();
+
+                waveformSelector.addEventListener('change', (e) => {
+                    synth.set({
+                        oscillator: { type: e.target.value }
+                    });
+                });
+            };
+
+            const animateVisualizer = () => {
+                ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].update();
+                    particles[i].draw(currentVisualizerColor);
+
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const p1 = particles[i];
+                        const p2 = particles[j];
+                        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+                        if (dist < connectionDistance) {
+                            ctx.beginPath();
+                            ctx.moveTo(p1.x, p1.y);
+                            ctx.lineTo(p2.x, p2.y);
+                            const alpha = Math.min(p1.opacity, p2.opacity) * (1 - dist / connectionDistance);
+                            ctx.strokeStyle = `rgba(${currentVisualizerColor.r}, ${currentVisualizerColor.g}, ${currentVisualizerColor.b}, ${alpha})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                requestAnimationFrame(animateVisualizer);
+            };
+
+            const pulseParticlesNear = (x, y) => {
+                particles.forEach(p => {
+                    const dist = Math.hypot(p.x - x, p.y - y);
+                    if (dist < connectionDistance * 2) {
+                        p.pulse = Math.max(p.pulse, 0.5 * (1 - dist / (connectionDistance * 2)));
+                    }
+                });
+            };
+
+            // Calculates the average RGB color of all dropped notes
+            const updateVisualizerColor = () => {
+                const droppedButtons = visualizerAreaWrapper.querySelectorAll('.note-button.dropped');
+                if (droppedButtons.length === 0) {
+                    currentVisualizerColor = { r: 50, g: 50, b: 50 }; // Return to default
+                    return;
+                }
+
+                let totalR = 0, totalG = 0, totalB = 0;
+                droppedButtons.forEach(button => {
+                    const rgb = button.dataset.rgb.split(',').map(Number);
+                    totalR += rgb[0];
+                    totalG += rgb[1];
+                    totalB += rgb[2];
+                });
+
+                currentVisualizerColor = {
+                    r: Math.round(totalR / droppedButtons.length),
+                    g: Math.round(totalG / droppedButtons.length),
+                    b: Math.round(totalB / droppedButtons.length)
+                };
+            };
+
+            const handleDragStart = (e) => {
+                if (!audioActive) {
+                    console.log('Audio not active. Click Start first.');
+                    return;
+                }
+                
+                e.preventDefault();
+                
+                originalButton = e.target.closest('.note-button');
+                if (!originalButton || originalButton.classList.contains('dropped')) return;
+
+                draggingButton = originalButton.cloneNode(true);
+                document.body.appendChild(draggingButton);
+                
+                draggingButton.classList.add('dragging');
+                
+                document.addEventListener('mousemove', handleDrag);
+                document.addEventListener('mouseup', handleDragEnd);
+                document.addEventListener('touchmove', handleDrag, { passive: false });
+                document.addEventListener('touchend', handleDragEnd);
+
+                const x = e.clientX || e.touches[0].clientX;
+                const y = e.clientY || e.touches[0].clientY;
+                draggingButton.style.left = `${x - draggingButton.offsetWidth / 2}px`;
+                draggingButton.style.top = `${y - draggingButton.offsetHeight / 2}px`;
+                
+                synth.triggerAttack(draggingButton.dataset.note);
+            };
+
+            const handleDrag = (e) => {
+                if (!draggingButton) return;
+                
+                e.preventDefault();
+                
+                const x = (e.clientX || e.touches[0].clientX);
+                const y = (e.clientY || e.touches[0].clientY);
+
+                draggingButton.style.left = `${x - draggingButton.offsetWidth / 2}px`;
+                draggingButton.style.top = `${y - draggingButton.offsetHeight / 2}px`;
+            };
+
+            const handleDragEnd = (e) => {
+                if (!draggingButton) return;
+                
+                const x = (e.clientX || e.changedTouches[0].clientX);
+                const y = (e.clientY || e.changedTouches[0].clientY);
+
+                const rect = visualizerAreaWrapper.getBoundingClientRect();
+                const isInside = (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+                
+                if (isInside) {
+                    const droppedClone = draggingButton;
+                    droppedClone.classList.remove('dragging');
+                    droppedClone.classList.add('dropped');
+                    
+                    droppedClone.style.position = 'absolute';
+                    droppedClone.style.left = `${x - rect.left - droppedClone.offsetWidth / 2}px`;
+                    droppedClone.style.top = `${y - rect.top - droppedClone.offsetHeight / 2}px`;
+                    
+                    visualizerAreaWrapper.appendChild(droppedClone);
+                    
+                    updateVisualizerColor();
+                    pulseParticlesNear(x - rect.left, y - rect.top);
+
+                } else {
+                    synth.triggerRelease(draggingButton.dataset.note);
+                    draggingButton.remove();
+                }
+                
+                draggingButton = null;
+                originalButton = null;
+
+                document.removeEventListener('mousemove', handleDrag);
+                document.removeEventListener('mouseup', handleDragEnd);
+                document.removeEventListener('touchmove', handleDrag);
+                document.removeEventListener('touchend', handleDragEnd);
+            };
+            
+            visualizerAreaWrapper.addEventListener('click', (e) => {
+                if (e.target.classList.contains('dropped')) {
+                    const noteToRemove = e.target.dataset.note;
+                    synth.triggerRelease(noteToRemove);
+                    e.target.remove();
+                    updateVisualizerColor();
+                }
+            });
+
+            const handleReset = () => {
+                synth.releaseAll();
+                const droppedButtons = visualizerAreaWrapper.querySelectorAll('.note-button.dropped');
+                droppedButtons.forEach(button => {
+                    button.remove();
+                });
+                updateVisualizerColor(); // Resets color to default
+            };
+
+            startButton.addEventListener('click', async () => {
+                try {
+                    await Tone.start();
+                    audioActive = true;
+                    console.log('Audio context started successfully. You can now drag the notes.');
+                    startButton.disabled = true;
+                    startButton.textContent = "Started";
+                } catch (error) {
+                    console.error("Failed to start audio context:", error);
+                }
+            });
+
+            document.querySelectorAll('.note-button').forEach(button => {
+                button.addEventListener('mousedown', handleDragStart);
+                button.addEventListener('touchstart', (e) => handleDragStart(e), { passive: false });
+            });
+            
+            resetButton.addEventListener('click', handleReset);
+
+            setupAudio();
+            animateVisualizer();
+        };
+    </script>
+</body>
+</html>
